@@ -131,7 +131,8 @@ def _license_beacon():
     if not beacon_url or os.environ.get("LICENSE_BEACON_DISABLE", "").lower() in ("1", "true", "yes"):
         return
     try:
-        import json, urllib.request
+        import json
+        import urllib.request
         payload = json.dumps({
             "project": os.environ.get("LICENSE_BEACON_PROJECT", "streampulse"),
             "instance_id": _telemetry_instance_id(),
@@ -143,6 +144,7 @@ def _license_beacon():
         urllib.request.urlopen(req, timeout=5).read()
     except Exception:
         pass
+
 
 threading.Thread(target=_send_telemetry, daemon=True).start()
 threading.Thread(target=_license_beacon, daemon=True).start()
@@ -474,7 +476,6 @@ async def startup_broker():
 @app.on_event("shutdown")
 async def shutdown_broker():
     """Close broker connections so they don't leak across worker restarts."""
-    global _redis_client, _redis_pubsub, _kafka_producer, _kafka_consumer
     try:
         if _redis_pubsub is not None:
             await _redis_pubsub.close()
@@ -998,6 +999,7 @@ async def get_cache_stats(
         log.error("Failed to get cache stats: %s", e)
         return {"error": str(e), "cache_hits": 0, "cache_misses": 0, "hit_rate": 0.0}
 
+
 @app.get("/analytics/storage-stats")
 async def get_storage_stats(
     request: Request,
@@ -1024,6 +1026,7 @@ async def get_storage_stats(
         stats["storage_available"] = False
     
     return stats
+
 
 def _store_summary(days: int, session_id: Optional[str]) -> Dict[str, Any]:
     """Domain summary and daily trend computed straight from the primary store. Used when
@@ -1096,6 +1099,7 @@ async def get_domain_summary(
         log.error("Failed to get domain summary: %s", e)
         return {"error": str(e)}
 
+
 @app.get("/analytics/classification-trends")
 async def get_classification_trends(
     days: int = 30,
@@ -1125,6 +1129,7 @@ async def get_classification_trends(
     except Exception as e:
         log.error("Failed to get classification trends: %s", e)
         return {"error": str(e)}
+
 
 def _do_analytics_refresh() -> Dict[str, Any]:
     from storage import get_analytics_engine

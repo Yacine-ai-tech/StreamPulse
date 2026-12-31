@@ -7,56 +7,7 @@
 [![Benchmarks](https://img.shields.io/badge/Benchmarks-Macro--F1_0.990-green?style=flat)](https://streampulse.ysiddo-ai-projects.app/benchmark)
 [![Guide](https://img.shields.io/badge/Docs-User_Guide-blue?style=flat)](https://streampulse.ysiddo-ai-projects.app/guide)
 
-**A real-time business data pipeline.** Six source types, a hybrid classification cascade, a
-live dashboard, and first-class n8n integration.
-
-**Live Application:** [streampulse.ysiddo-ai-projects.app](https://streampulse.ysiddo-ai-projects.app) — real-time event streaming at `/live/sse`.
-- **Research Background:** [`RESEARCH.md`](RESEARCH.md) / [Online Research Documentation](https://streampulse.ysiddo-ai-projects.app/research)
-- **Empirical Benchmarks:** [`BENCHMARK.md`](BENCHMARK.md) / [Online Benchmark Dashboard](https://streampulse.ysiddo-ai-projects.app/benchmark)
-- **User Guide:** [Online User Guide](https://streampulse.ysiddo-ai-projects.app/guide)
-- **Self-Hosting Guide:** [`SELF_HOSTING.md`](SELF_HOSTING.md)
-
-## What It Does
-
-- **Six source types**: JSON, CSV, Gmail email, HMAC-verified webhooks, Google Sheets, and
-  custom n8n integration.
-- **Hybrid, six-domain classifier**: a keyword fast path, an embedding fallback, and zero-shot
-  LLM classification as a last resort (`LLM_JUDGE`, `groq/openai/gpt-oss-120b` by default,
-  with a Gemini failover), with content-hash caching.
-- **`/webhook/{source}/with-vision`**: composes with DocIntel's `/classify-image` for
-  auction-listing and inventory aggregation.
-- **Live dashboard** via WebSocket (`/live`) or Server-Sent Events (`/live/sse`).
-- **An n8n custom node plus 5 importable workflows** in `connectors/n8n/`.
-- **A Prefect 3 flow** for retried, scheduled execution in `orchestration/prefect_flow.py`.
-- **dlt declarative sources** for Gmail, Sheets, and webhook ingestion in
-  `ingestion/dlt_sources.py`. `run_webhook_pipeline()` runs the webhook source through a real
-  dlt pipeline with merge-based incremental loading, deduplicated by a content-hash primary
-  key. It is the one source needing no external OAuth credential, and the one with a runnable
-  end-to-end test (`tests/test_dlt_sources.py`, DuckDB destination by default; pass
-  `destination="postgres"` for production). `gmail_source`/`gsheet_source` need a `token.json`
-  this repo does not ship, and degrade to an empty generator without one.
-- **Storage**: pgvector for an embedding cache, DuckDB for analytics queries (both optional).
-- **Multi-provider LLM routing** via LiteLLM, with configurable classification thresholds.
-
-## Quick Start
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn api:app --port 8004
-```
-
-## Supported Sources
-
-| Source | Endpoint | Notes |
-|--------|----------|-------|
-| JSON | POST /ingest/json | `{records: [...]}` |
-| CSV | POST /ingest/csv | Multipart file upload |
-| Gmail / Email | POST /ingest/email | Gmail-style payload |
-| Generic webhook | POST /webhook/{source} | HMAC `X-Signature-256` verified |
-| Vision webhook | POST /webhook/{source}/with-vision | Composes with DocIntel `/classify-image` |
-| n8n custom node | Webhook with a signed body | See `connectors/n8n/` |
+Multi-source event ingestion (JSON, CSV, email, HMAC webhooks, Google Sheets, n8n) with a keyword, embedding and LLM classification cascade.
 
 ## Architecture
 
@@ -92,6 +43,84 @@ and prototypes are loaded.
           └───────────────────────┘
          (optional: pgvector cache + DuckDB analytics)
 ```
+
+## Verified results
+
+| Measure | Result |
+|---|---|
+| Full cascade (N=504) | 99.0% accuracy, macro-F1 0.990 |
+| Tier progression (N=48) | 8.3% → 64.6% → 91.7% |
+| Ingestion throughput | 46.8 req/s one instance; 89.1 req/s two |
+| Full-cascade burst | 1.7 req/s, 0.00% errors |
+| HMAC-SHA256 | 90/90 accepted, 10/10 rejected, >100 req/s |
+
+Method and data: [BENCHMARK.md](BENCHMARK.md) · [RESEARCH.md](RESEARCH.md)
+
+## Quickstart
+
+```bash
+git clone https://github.com/Yacine-ai-tech/StreamPulse.git && cd StreamPulse
+pip install -r requirements.txt && cp .env.example .env
+uvicorn api:app --port 8004
+```
+
+> **Honest limitations and trade-offs**
+> - The N=504 set is synthetically generated, not production traffic.
+> - Classification is stateless, with no sliding-window analytics.
+> - The 480 req/s target was not reached.
+
+## About and links
+
+**A real-time business data pipeline.** Six source types, a hybrid classification cascade, a
+live dashboard, and first-class n8n integration.
+
+**Live Application:** [streampulse.ysiddo-ai-projects.app](https://streampulse.ysiddo-ai-projects.app) — real-time event streaming at `/live/sse`.
+- **Research Background:** [`RESEARCH.md`](RESEARCH.md) / [Online Research Documentation](https://streampulse.ysiddo-ai-projects.app/research)
+- **Empirical Benchmarks:** [`BENCHMARK.md`](BENCHMARK.md) / [Online Benchmark Dashboard](https://streampulse.ysiddo-ai-projects.app/benchmark)
+- **User Guide:** [Online User Guide](https://streampulse.ysiddo-ai-projects.app/guide)
+- **Self-Hosting Guide:** [`SELF_HOSTING.md`](SELF_HOSTING.md)
+
+## Setup details
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn api:app --port 8004
+```
+
+## What It Does
+
+- **Six source types**: JSON, CSV, Gmail email, HMAC-verified webhooks, Google Sheets, and
+  custom n8n integration.
+- **Hybrid, six-domain classifier**: a keyword fast path, an embedding fallback, and zero-shot
+  LLM classification as a last resort (`LLM_JUDGE`, `groq/openai/gpt-oss-120b` by default,
+  with a Gemini failover), with content-hash caching.
+- **`/webhook/{source}/with-vision`**: composes with DocIntel's `/classify-image` for
+  auction-listing and inventory aggregation.
+- **Live dashboard** via WebSocket (`/live`) or Server-Sent Events (`/live/sse`).
+- **An n8n custom node plus 5 importable workflows** in `connectors/n8n/`.
+- **A Prefect 3 flow** for retried, scheduled execution in `orchestration/prefect_flow.py`.
+- **dlt declarative sources** for Gmail, Sheets, and webhook ingestion in
+  `ingestion/dlt_sources.py`. `run_webhook_pipeline()` runs the webhook source through a real
+  dlt pipeline with merge-based incremental loading, deduplicated by a content-hash primary
+  key. It is the one source needing no external OAuth credential, and the one with a runnable
+  end-to-end test (`tests/test_dlt_sources.py`, DuckDB destination by default; pass
+  `destination="postgres"` for production). `gmail_source`/`gsheet_source` need a `token.json`
+  this repo does not ship, and degrade to an empty generator without one.
+- **Storage**: pgvector for an embedding cache, DuckDB for analytics queries (both optional).
+- **Multi-provider LLM routing** via LiteLLM, with configurable classification thresholds.
+
+## Supported Sources
+
+| Source | Endpoint | Notes |
+|--------|----------|-------|
+| JSON | POST /ingest/json | `{records: [...]}` |
+| CSV | POST /ingest/csv | Multipart file upload |
+| Gmail / Email | POST /ingest/email | Gmail-style payload |
+| Generic webhook | POST /webhook/{source} | HMAC `X-Signature-256` verified |
+| Vision webhook | POST /webhook/{source}/with-vision | Composes with DocIntel `/classify-image` |
+| n8n custom node | Webhook with a signed body | See `connectors/n8n/` |
 
 ## n8n Integration
 
