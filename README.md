@@ -69,6 +69,30 @@ uvicorn api:app --port 8004
 > - Classification is stateless, with no sliding-window analytics.
 > - The 480 req/s target was not reached.
 
+### Install from PyPI
+
+```bash
+pip install omnismart-streampulse
+streampulse-server serve   # API on http://127.0.0.1:8004
+```
+
+The package contains the API server only, without the web interface. Provider keys are read from
+the environment. Install `omnismart-streampulse[local-embeddings]` to run the embedding tier locally.
+
+## Fraud and revenue-assurance controls
+
+Deterministic rules for duplicates, velocity, amount limits, structuring and two-sided
+reconciliation, demonstrated on synthetic Mobile Money data: `GET /assurance/demo` and
+`POST /assurance/analyze`. [Controls and limits (French)](docs/REVENUE_ASSURANCE.fr.md).
+
+## Monitoring
+
+`/metrics` for Prometheus, three alert rules, Alertmanager and a Grafana dashboard:
+
+```bash
+GRAFANA_ADMIN_PASSWORD=... docker compose -f monitoring/docker-compose.yml up -d
+```
+
 ## About and links
 
 **A real-time business data pipeline.** Six source types, a hybrid classification cascade, a
