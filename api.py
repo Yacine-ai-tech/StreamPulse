@@ -14,6 +14,7 @@ import uuid as _uuid
 
 import asyncio
 import json
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
 
 import httpx
@@ -25,6 +26,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from core.config import settings
 from core.logger import get_logger
+from pipeline import revenue_assurance
 from connectors.webhook_receiver import WebhookReceiver
 from store import (
     get_ingestion_row,
@@ -833,6 +835,41 @@ async def webhook_with_vision(
     except Exception as e:
         log.warning("with-vision processing failed: %s", e)
         raise HTTPException(status_code=400, detail="invalid_payload")
+
+
+class AssuranceTransaction(BaseModel):
+    txn_id: str = Field(max_length=64)
+    sender: str = Field(max_length=64)
+    receiver: str = Field(max_length=64)
+    amount: int = Field(ge=0)
+    timestamp: datetime
+    status: str = Field(default="success", max_length=32)
+
+    def to_domain(self) -> revenue_assurance.Transaction:
+        stamp = self.timestamp if self.timestamp.tzinfo else self.timestamp.replace(tzinfo=timezone.utc)
+        return revenue_assurance.Transaction(
+            self.txn_id, self.sender, self.receiver, self.amount, stamp, self.status)
+
+
+class AssuranceRequest(BaseModel):
+    ledger: List[AssuranceTransaction] = Field(min_length=1, max_length=10000)
+    partner: Optional[List[AssuranceTransaction]] = Field(default=None, max_length=10000)
+
+
+@app.post("/assurance/analyze")
+async def assurance_analyze(req: AssuranceRequest) -> Dict[str, Any]:
+    """Run the fraud and revenue-assurance controls on the posted transactions.
+    Nothing is stored."""
+    partner = None if req.partner is None else [t.to_domain() for t in req.partner]
+    return await asyncio.to_thread(
+        revenue_assurance.analyze, [t.to_domain() for t in req.ledger], partner)
+
+
+@app.get("/assurance/demo")
+async def assurance_demo() -> Dict[str, Any]:
+    """The same controls on an invented day of traffic with one case of each."""
+    day = revenue_assurance.synthetic_day()
+    return revenue_assurance.analyze(day["ledger"], day["partner"])
 
 
 @app.get("/pipeline/status")
