@@ -16,48 +16,6 @@ live dashboard, and first-class n8n integration.
 - **User Guide:** [Online User Guide](https://streampulse.ysiddo-ai-projects.app/guide)
 - **Self-Hosting Guide:** [`SELF_HOSTING.md`](SELF_HOSTING.md)
 
-## What It Does
-
-- **Six source types**: JSON, CSV, Gmail email, HMAC-verified webhooks, Google Sheets, and
-  custom n8n integration.
-- **Hybrid, six-domain classifier**: a keyword fast path, an embedding fallback, and zero-shot
-  LLM classification as a last resort (`LLM_JUDGE`, `groq/openai/gpt-oss-120b` by default,
-  with a Gemini failover), with content-hash caching.
-- **`/webhook/{source}/with-vision`**: composes with DocIntel's `/classify-image` for
-  auction-listing and inventory aggregation.
-- **Live dashboard** via WebSocket (`/live`) or Server-Sent Events (`/live/sse`).
-- **An n8n custom node plus 5 importable workflows** in `connectors/n8n/`.
-- **A Prefect 3 flow** for retried, scheduled execution in `orchestration/prefect_flow.py`.
-- **dlt declarative sources** for Gmail, Sheets, and webhook ingestion in
-  `ingestion/dlt_sources.py`. `run_webhook_pipeline()` runs the webhook source through a real
-  dlt pipeline with merge-based incremental loading, deduplicated by a content-hash primary
-  key. It is the one source needing no external OAuth credential, and the one with a runnable
-  end-to-end test (`tests/test_dlt_sources.py`, DuckDB destination by default; pass
-  `destination="postgres"` for production). `gmail_source`/`gsheet_source` need a `token.json`
-  this repo does not ship, and degrade to an empty generator without one.
-- **Storage**: pgvector for an embedding cache, DuckDB for analytics queries (both optional).
-- **Multi-provider LLM routing** via LiteLLM, with configurable classification thresholds.
-
-## Quick Start
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn api:app --port 8004
-```
-
-## Supported Sources
-
-| Source | Endpoint | Notes |
-|--------|----------|-------|
-| JSON | POST /ingest/json | `{records: [...]}` |
-| CSV | POST /ingest/csv | Multipart file upload |
-| Gmail / Email | POST /ingest/email | Gmail-style payload |
-| Generic webhook | POST /webhook/{source} | HMAC `X-Signature-256` verified |
-| Vision webhook | POST /webhook/{source}/with-vision | Composes with DocIntel `/classify-image` |
-| n8n custom node | Webhook with a signed body | See `connectors/n8n/` |
-
 ## Architecture
 
 A full component, lifecycle and design-decision write-up is in [`ARCHITECTURE.md`](ARCHITECTURE.md),
@@ -92,6 +50,48 @@ and prototypes are loaded.
           └───────────────────────┘
          (optional: pgvector cache + DuckDB analytics)
 ```
+
+## Quick Start
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn api:app --port 8004
+```
+
+## What It Does
+
+- **Six source types**: JSON, CSV, Gmail email, HMAC-verified webhooks, Google Sheets, and
+  custom n8n integration.
+- **Hybrid, six-domain classifier**: a keyword fast path, an embedding fallback, and zero-shot
+  LLM classification as a last resort (`LLM_JUDGE`, `groq/openai/gpt-oss-120b` by default,
+  with a Gemini failover), with content-hash caching.
+- **`/webhook/{source}/with-vision`**: composes with DocIntel's `/classify-image` for
+  auction-listing and inventory aggregation.
+- **Live dashboard** via WebSocket (`/live`) or Server-Sent Events (`/live/sse`).
+- **An n8n custom node plus 5 importable workflows** in `connectors/n8n/`.
+- **A Prefect 3 flow** for retried, scheduled execution in `orchestration/prefect_flow.py`.
+- **dlt declarative sources** for Gmail, Sheets, and webhook ingestion in
+  `ingestion/dlt_sources.py`. `run_webhook_pipeline()` runs the webhook source through a real
+  dlt pipeline with merge-based incremental loading, deduplicated by a content-hash primary
+  key. It is the one source needing no external OAuth credential, and the one with a runnable
+  end-to-end test (`tests/test_dlt_sources.py`, DuckDB destination by default; pass
+  `destination="postgres"` for production). `gmail_source`/`gsheet_source` need a `token.json`
+  this repo does not ship, and degrade to an empty generator without one.
+- **Storage**: pgvector for an embedding cache, DuckDB for analytics queries (both optional).
+- **Multi-provider LLM routing** via LiteLLM, with configurable classification thresholds.
+
+## Supported Sources
+
+| Source | Endpoint | Notes |
+|--------|----------|-------|
+| JSON | POST /ingest/json | `{records: [...]}` |
+| CSV | POST /ingest/csv | Multipart file upload |
+| Gmail / Email | POST /ingest/email | Gmail-style payload |
+| Generic webhook | POST /webhook/{source} | HMAC `X-Signature-256` verified |
+| Vision webhook | POST /webhook/{source}/with-vision | Composes with DocIntel `/classify-image` |
+| n8n custom node | Webhook with a signed body | See `connectors/n8n/` |
 
 ## n8n Integration
 
@@ -150,6 +150,16 @@ Behaviour of the destination setting (the ping is on by default and fires at sta
 - `TELEMETRY_URL` not defined, or defined but empty: the ping goes to the project's collector.
 - `TELEMETRY_URL=<your collector>`: the ping goes there instead.
 - `TELEMETRY_OPT_OUT=true` or `DO_NOT_TRACK=1`: nothing is sent, whatever the URL says.
+
+## Limitations
+
+- Classification is stateless and per record; there are no native sliding-window analytics.
+- The 99.0% accuracy (macro-F1 0.990, N=504) is measured on synthetically generated events, not
+  captured production traffic.
+- The sustained-throughput figure (46.8 req/s) is bound by a single instance; the documented
+  target of 480 req/s or more was not reached.
+
+Details: [RESEARCH.md](RESEARCH.md) and [BENCHMARK.md](BENCHMARK.md).
 
 ## Support the project
 
