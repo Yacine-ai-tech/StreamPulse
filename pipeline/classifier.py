@@ -213,6 +213,11 @@ def _embed(inputs: List[str], model: str) -> List[List[float]]:
     polling while the host starts (see _EMBED_WAKE_BUDGET_SECONDS above) rather than
     giving up on the first one or two quick attempts."""
 
+    # "api" is for small hosts: no local model is ever loaded, so the embedding tier is
+    # skipped and low-confidence events go straight to the LLM tier.
+    if settings.INFERENCE_MODE == "api":
+        return []
+
     if os.getenv("PYTEST_CURRENT_TEST") and settings.INFERENCE_MODE != "remote":
         import hashlib
 
@@ -342,7 +347,7 @@ def warm_up() -> None:
     """Pre-load the heavy dependencies so the first real request does not pay for them."""
     try:
         _get_completion()
-        if getattr(settings, "INFERENCE_MODE", "local") != "remote":
+        if getattr(settings, "INFERENCE_MODE", "local") not in ("remote", "api"):
             _local_embedder(settings.STREAMPULSE_EMBED_MODEL)
         # Embed the domain prototypes now (it is computed lazily and reused afterwards), so
         # the first real classification does not pay for it.
