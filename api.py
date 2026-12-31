@@ -21,10 +21,11 @@ import httpx
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
 from core.config import settings
+from core import metrics
 from core.logger import get_logger
 from pipeline import revenue_assurance
 from connectors.webhook_receiver import WebhookReceiver
@@ -217,6 +218,7 @@ class InternalTokenMiddleware:
 
 
 app.add_middleware(InternalTokenMiddleware)
+app.add_middleware(metrics.MetricsMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ALLOWED_ORIGINS or ["*"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -567,6 +569,13 @@ async def ready() -> Dict[str, Any]:
     if not WARM.is_set():
         raise HTTPException(status_code=503, detail="warming_up")
     return {"status": "ready", "service": "streampulse"}
+
+
+@app.get("/metrics", include_in_schema=False)
+async def prometheus_metrics() -> Response:
+    """Prometheus exposition. Protected like the rest of the API when a token is required."""
+    body, content_type = metrics.render()
+    return Response(content=body, media_type=content_type)
 
 
 @app.get("/live")

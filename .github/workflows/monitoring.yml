@@ -1,0 +1,47 @@
+name: Monitoring
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths: ["monitoring/**", "core/metrics.py", "api.py", ".github/workflows/monitoring.yml"]
+  workflow_dispatch:
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start the API
+        env:
+          INFERENCE_MODE: api
+          TELEMETRY_OPT_OUT: "1"
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          uvicorn api:app --host 0.0.0.0 --port 8004 > api.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:8004/live && exit 0; sleep 2; done
+          cat api.log; exit 1
+      - name: Start Prometheus, Alertmanager and Grafana
+        run: |
+          echo "GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+      - name: Verify scraping, rules and dashboard
+        run: |
+          docker compose -f monitoring/docker-compose.yml up -d
+          for i in $(seq 1 60); do
+            up=$(curl -s 'http://127.0.0.1:9090/api/v1/query?query=up' | grep -c '"1"\]' || true)
+            [ "$up" = "1" ] && break; sleep 3
+          done
+          [ "$up" = "1" ]
+          curl -fs http://127.0.0.1:9090/api/v1/rules | grep -q StreamPulseDown
+          curl -fs http://127.0.0.1:9093/-/ready
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3000/api/health && break; sleep 3; done
+          curl -fs -u "admin:$GRAFANA_ADMIN_PASSWORD" http://127.0.0.1:3000/api/dashboards/uid/streampulse | grep -q "StreamPulse API"
+      - name: Logs on failure
+        if: failure()
+        run: |
+          cat api.log
+          docker compose -f monitoring/docker-compose.yml logs --tail 50

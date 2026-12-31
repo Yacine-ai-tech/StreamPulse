@@ -14,6 +14,7 @@ sentence-transformers>=3.1.1
 aiohttp>=3.10.0
 httpx>=0.27.0
 python-dotenv>=1.0.1
+prometheus-client>=0.20.0
 requests>=2.32.3
 dlt[duckdb]>=0.5.0   # [duckdb] extra required for run_webhook_pipeline()'s default destination
 prefect>=3.0.0
