@@ -1,0 +1,6 @@
+# Alerts are listed in the Alertmanager UI. Add an e-mail or webhook receiver to be notified.
+route:
+  receiver: ui
+  group_by: [alertname]
+receivers:
+  - name: ui
