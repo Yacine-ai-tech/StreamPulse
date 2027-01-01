@@ -67,3 +67,17 @@ def test_endpoints():
     response = client.post("/assurance/analyze", json=body)
     assert response.status_code == 200
     assert response.json()["by_control"] == {"amount_limit": 1}
+
+
+def test_the_sample_can_be_posted_back_with_stricter_limits():
+    from fastapi.testclient import TestClient
+
+    from api import app
+
+    client = TestClient(app)
+    sample = client.get("/assurance/sample").json()
+    usual = client.post("/assurance/analyze", json=sample).json()
+    strict = client.post("/assurance/analyze",
+                         json={**sample, "limits": {"single_amount_max": 10_000}}).json()
+    assert usual == client.get("/assurance/demo").json()
+    assert strict["by_control"]["amount_limit"] > usual["by_control"]["amount_limit"]

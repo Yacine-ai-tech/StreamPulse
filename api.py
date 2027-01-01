@@ -189,6 +189,7 @@ class InternalTokenMiddleware:
         "/api-docs",
         "/user-guide",
         "/benchmark",
+        "/fraud-controls",
         "/logo_streampulse.png",
     }
     EXEMPT_PREFIX = ("/api/v1/auth/", "/assets/", "/static/")
@@ -860,9 +861,20 @@ class AssuranceTransaction(BaseModel):
             self.txn_id, self.sender, self.receiver, self.amount, stamp, self.status)
 
 
+class AssuranceLimits(BaseModel):
+    duplicate_window_s: Optional[int] = Field(default=None, ge=1, le=86400)
+    velocity_window_s: Optional[int] = Field(default=None, ge=1, le=86400)
+    velocity_max: Optional[int] = Field(default=None, ge=1, le=10000)
+    single_amount_max: Optional[int] = Field(default=None, ge=1)
+    structuring_band: Optional[float] = Field(default=None, gt=0, lt=1)
+    structuring_count: Optional[int] = Field(default=None, ge=2, le=10000)
+    structuring_window_s: Optional[int] = Field(default=None, ge=1, le=86400)
+
+
 class AssuranceRequest(BaseModel):
     ledger: List[AssuranceTransaction] = Field(min_length=1, max_length=10000)
     partner: Optional[List[AssuranceTransaction]] = Field(default=None, max_length=10000)
+    limits: Optional[AssuranceLimits] = None
 
 
 @app.post("/assurance/analyze")
@@ -870,8 +882,10 @@ async def assurance_analyze(req: AssuranceRequest) -> Dict[str, Any]:
     """Run the fraud and revenue-assurance controls on the posted transactions.
     Nothing is stored."""
     partner = None if req.partner is None else [t.to_domain() for t in req.partner]
+    chosen = req.limits.model_dump(exclude_none=True) if req.limits else {}
     return await asyncio.to_thread(
-        revenue_assurance.analyze, [t.to_domain() for t in req.ledger], partner)
+        revenue_assurance.analyze, [t.to_domain() for t in req.ledger], partner,
+        revenue_assurance.Limits(**chosen))
 
 
 @app.get("/assurance/demo")
@@ -879,6 +893,12 @@ async def assurance_demo() -> Dict[str, Any]:
     """The same controls on an invented day of traffic with one case of each."""
     day = revenue_assurance.synthetic_day()
     return revenue_assurance.analyze(day["ledger"], day["partner"])
+
+
+@app.get("/assurance/sample")
+async def assurance_sample() -> Dict[str, Any]:
+    """The invented day of traffic itself, in the shape `/assurance/analyze` accepts."""
+    return revenue_assurance.synthetic_day()
 
 
 @app.get("/pipeline/status")

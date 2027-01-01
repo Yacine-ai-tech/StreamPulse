@@ -1,6 +1,6 @@
 import { Component, ReactNode, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
-import { Radio, ListTree, Send, Workflow, Split, Cable, Database, BellRing, BarChart3, Code2, BookOpen, GraduationCap, Award } from "lucide-react";
+import { ShieldAlert, Radio, ListTree, Send, Workflow, Split, Cable, Database, BellRing, BarChart3, Code2, BookOpen, GraduationCap, Award } from "lucide-react";
 import { AppShell } from "./kit/AppShell";
 import { WakingBackend } from "./kit/misc";
 import { Skeleton } from "./kit/primitives";
@@ -14,6 +14,7 @@ const Classifier = lazy(() => import("./pages/Classifier"));
 const Sources = lazy(() => import("./pages/Sources"));
 const Destinations = lazy(() => import("./pages/Destinations"));
 const Alerts = lazy(() => import("./pages/Alerts"));
+const FraudControls = lazy(() => import("./pages/FraudControls"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const ArchitecturePage = lazy(() => import("./pages/ArchitecturePage"));
 const ResearchPage = lazy(() => import("./pages/ResearchPage"));
@@ -80,6 +81,7 @@ const NAV = [
   { to: "/destinations", label: "Destinations", icon: Database },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/alerts", label: "Alerts", icon: BellRing },
+  { to: "/fraud-controls", label: "Fraud Controls", icon: ShieldAlert },
   { to: "/automation", label: "Automation", icon: Workflow },
   { to: "/classifier", label: "Classifier", icon: Split },
   { to: "/architecture", label: "Architecture", icon: Workflow },
@@ -124,6 +126,7 @@ export default function App() {
                 <Route path="/destinations" element={<Destinations />} />
                 <Route path="/analytics" element={<Analytics />} />
                 <Route path="/alerts" element={<Alerts />} />
+                <Route path="/fraud-controls" element={<FraudControls />} />
                 <Route path="/automation" element={<Automation />} />
                 <Route path="/classifier" element={<Classifier />} />
                 <Route path="/architecture" element={<ArchitecturePage />} />

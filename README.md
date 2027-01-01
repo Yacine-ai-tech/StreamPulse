@@ -83,7 +83,7 @@ the environment. Install `omnismart-streampulse[local-embeddings]` to run the em
 
 Deterministic rules for duplicates, velocity, amount limits, structuring and two-sided
 reconciliation, demonstrated on synthetic Mobile Money data: `GET /assurance/demo` and
-`POST /assurance/analyze`. [Controls and limits (French)](docs/REVENUE_ASSURANCE.fr.md).
+`POST /assurance/analyze`, with a **Fraud Controls** screen in the web app. [Controls and limits (French)](docs/REVENUE_ASSURANCE.fr.md).
 
 ## Monitoring
 

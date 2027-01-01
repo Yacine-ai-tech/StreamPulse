@@ -98,7 +98,22 @@ const post = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 
+export type AssuranceTxn = {
+  txn_id: string; sender: string; receiver: string; amount: number; timestamp: string; status?: string;
+};
+export type AssuranceBatch = { ledger: AssuranceTxn[]; partner?: AssuranceTxn[] | null };
+export type AssuranceAlert = {
+  control: string; severity: "high" | "medium"; account: string; transactions: string[]; reason: string;
+};
+export type AssuranceResult = {
+  transactions_checked: number; alert_count: number; by_control: Record<string, number>;
+  alerts: AssuranceAlert[]; limits: Record<string, number>;
+};
+
 export const api = {
+  assuranceSample: () => req<AssuranceBatch>("/assurance/sample"),
+  assuranceAnalyze: (batch: AssuranceBatch, limits: Record<string, number>) =>
+    req<AssuranceResult>("/assurance/analyze", post({ ...batch, limits })),
   health: () => req<{ status: string }>("/health"),
   status: () => req<{ status: string; connected_clients: number; records_stored?: number; ingestion_events?: number }>(`/pipeline/status?session_id=${demoSessionId()}`),
   history: (limit = 100) => req<{ history: HistoryRow[] }>(`/pipeline/history?limit=${limit}&session_id=${demoSessionId()}`),

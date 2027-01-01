@@ -18,12 +18,15 @@ seuil d'un opérateur.
 
 ## Essayer
 
+Dans l'interface web, la page **Fraud Controls** affiche les alertes sur le jeu fictif, permet de
+modifier les seuils et de charger votre propre fichier JSON.
+
 ```bash
 curl http://localhost:8004/assurance/demo
 ```
 
 `POST /assurance/analyze` accepte `{"ledger": [...], "partner": [...]}` ; `partner` est
-facultatif. Rien n'est enregistré.
+facultatif, comme `limits` pour changer les seuils. `GET /assurance/sample` renvoie le jeu fictif. Rien n'est enregistré.
 
 ## Limites
 
