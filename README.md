@@ -85,6 +85,12 @@ Deterministic rules for duplicates, velocity, amount limits, structuring and two
 reconciliation, demonstrated on synthetic Mobile Money data: `GET /assurance/demo` and
 `POST /assurance/analyze`, with a **Fraud Controls** screen in the web app. [Controls and limits (French)](docs/REVENUE_ASSURANCE.fr.md).
 
+## Water utilities
+
+Pump and meter checks on invented telemetry (dry running, low pressure, overcurrent, a meter
+running backwards, night-time flow), with adjustable thresholds and a **Water Utilities** screen:
+`GET /utilities/sample` and `POST /utilities/analyze`.
+
 ## Warehouse model
 
 Fact and dimension tables on PostgreSQL 16, an incremental load, data-quality checks and a SQL
