@@ -116,6 +116,7 @@ def reconcile(ledger: List[Transaction], partner: List[Transaction]) -> List[Dic
     for txn_id in sorted(ours.keys() | theirs.keys()):
         a, b = ours.get(txn_id), theirs.get(txn_id)
         if a is None:
+            assert b is not None  # the id came from one of the two sides
             alerts.append(_alert("missing_in_ledger", "high", b.sender, [txn_id],
                                  "partner reports a transaction the ledger does not have"))
         elif b is None:

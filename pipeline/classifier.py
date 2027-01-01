@@ -518,7 +518,7 @@ class DomainClassifier:
         if not scores or max(scores.values()) == 0:
             return "General", 0.3
 
-        best_domain = max(scores, key=scores.get)
+        best_domain = max(scores, key=scores.__getitem__)
         confidence = min(0.99, 0.4 + (scores[best_domain] * 0.2)) if scores[best_domain] > 0 else 0.3
 
         return best_domain, confidence
@@ -703,9 +703,9 @@ class RealtimePipeline:
                 for _, row in df.iterrows():
                     # Assume columns: metric, value, domain (or infer)
                     metric_name = row.get("metric", row.get("name"))
-                    metric_value, is_valid = self.validator.validate_numeric(row.get("value"))
+                    is_valid, metric_value = self.validator.validate_numeric(row.get("value"))
 
-                    if not is_valid or not metric_name:
+                    if not is_valid or metric_value is None or not metric_name:
                         continue
 
                     domain = row.get("domain") or self.classifier.classify(str(metric_name))[0]
@@ -732,15 +732,15 @@ class RealtimePipeline:
         try:
             # Expect payload with: metric, value, domain, timestamp
             metric_name = payload.get("metric") or payload.get("name")
-            metric_value, is_valid = self.validator.validate_numeric(payload.get("value"))
+            is_valid, metric_value = self.validator.validate_numeric(payload.get("value"))
 
-            if not is_valid or not metric_name:
+            if not is_valid or metric_value is None or not metric_name:
                 return 0
 
             domain = payload.get("domain") or self.classifier.classify(str(metric_name))[0]
-            timestamp, is_valid = self.validator.validate_timestamp(payload.get("timestamp", datetime.utcnow()))
+            is_valid, timestamp = self.validator.validate_timestamp(payload.get("timestamp", datetime.utcnow()))
 
-            if not is_valid:
+            if not is_valid or timestamp is None:
                 timestamp = datetime.utcnow().isoformat()
 
             record = DataRecord(

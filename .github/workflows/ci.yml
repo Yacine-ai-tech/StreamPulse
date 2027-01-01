@@ -45,6 +45,11 @@ jobs:
           # deployed service in the E2E Smoke Tests job below, not here against nothing.
           pytest tests/ -v --tb=short --ignore=tests/test_exhaustive_api.py
       
+      - name: Type check
+        run: |
+          pip install mypy
+          mypy
+
       - name: Check code style
         run: |
           pip install flake8

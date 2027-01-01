@@ -49,3 +49,24 @@ def test_completion_import_is_lock_guarded_and_concurrent_safe():
         results = list(ex.map(lambda _: classifier._get_completion(), range(16)))
     assert all(callable(r) for r in results)
     assert len({id(r) for r in results}) == 1
+
+
+def test_webhook_ingestion_keeps_the_value_and_timestamp(monkeypatch):
+    import asyncio
+
+    from pipeline.classifier import RealtimePipeline
+
+    pipeline = RealtimePipeline()
+
+    async def skip_storage(record):
+        return None
+
+    monkeypatch.setattr(pipeline, "process_record", skip_storage)
+    captured = []
+    monkeypatch.setattr("pipeline.classifier.DataRecord",
+                        lambda **kw: captured.append(kw) or type("R", (), kw)())
+    payload = {"metric": "revenue", "value": "1,250", "domain": "Finance",
+               "timestamp": "2027-01-04"}
+    asyncio.run(pipeline.ingest_from_webhook(payload))
+    assert captured[0]["metric_value"] == 1250.0
+    assert captured[0]["timestamp"] == "2027-01-04T00:00:00"

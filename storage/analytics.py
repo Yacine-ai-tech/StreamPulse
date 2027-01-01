@@ -99,7 +99,7 @@ class AnalyticsEngine:
             log.error("Failed to initialize DuckDB analytics: %s", e)
             self._enabled = False
 
-    def import_from_postgres(self, query: str = None) -> int:
+    def import_from_postgres(self, query: Optional[str] = None) -> int:
         """Import data from PostgreSQL's sp_kpi_metrics into DuckDB for analytics,
         via DuckDB's postgres scanner extension (attached read-only, detached after)."""
         if not self._enabled or not self._conn:
