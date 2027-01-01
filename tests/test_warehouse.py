@@ -17,6 +17,10 @@ def conn():
             connection.execute("DROP SCHEMA IF EXISTS wh CASCADE")
         create_schema(connection)
         yield connection
+        # Leave nothing behind: one test damages a fact on purpose.
+        connection.rollback()
+        with connection.transaction():
+            connection.execute("DROP SCHEMA wh CASCADE")
 
 
 def event(txn_id="1", amount=1000, **extra):
