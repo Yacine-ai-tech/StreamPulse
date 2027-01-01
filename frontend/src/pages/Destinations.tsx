@@ -28,7 +28,7 @@ export default function Destinations() {
           <Card hover>
             <Database size={18} style={{ color: "var(--accent)" }} strokeWidth={1.7} />
             <div className="mt-3 text-[15px] font-semibold text-body">KPI store</div>
-            <div className="num mt-0.5 font-mono text-[11.5px] text-muted">{st.backend === "postgres" ? "PostgreSQL (Neon)" : "SQLite"}</div>
+            <div className="num mt-0.5 font-mono text-[11.5px] text-muted">{st.backend === "postgres" ? "PostgreSQL" : "SQLite"}</div>
             <p className="mt-3 text-[13px] leading-6 text-dim">
               Normalized, classified records persisted with period, domain, value, unit and
               confidence — durable across deploys on the Postgres backend.

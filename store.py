@@ -3,7 +3,7 @@ StreamPulse slim store — KPI metrics + ingestion logs only.
 
 Dual backend, selected at import time:
   - PostgreSQL when POSTGRES_URL is set (production — durable across restarts/deploys).
-    StreamPulse has its own dedicated Neon project (not shared with sibling services).
+    StreamPulse has its own dedicated database (not shared with sibling services).
     Tables keep the ``sp_`` prefix from when this database was multi-tenant; harmless
     to keep, no longer required for isolation.
   - SQLite fallback otherwise (zero-infrastructure local runs).
@@ -103,19 +103,11 @@ _DB_PATH = Path("streampulse.db")
 _initialized = False
 
 # A fresh psycopg.connect() per call (the old behavior) means every request pays a real
-# TCP+TLS handshake to Neon's remote Postgres for each of the up to 3 DB touches
+# TCP+TLS handshake to a remote Postgres for each of the up to 3 DB touches
 # ingest_json makes — measured live as the dominant cost behind a ~6s average response
 # time even for a request whose classification resolves free, in-process, at the
 # keyword tier. A process-lifetime pool amortizes that handshake across requests instead.
 _pool = None
-def _get_pooler_url(url: str) -> str:
-    """Enforce Neon PgBouncer -pooler endpoint to eliminate TCP/TLS handshake latency."""
-    if not url or "-pooler" in url or "neon.tech" not in url:
-        return url
-    import re
-    return re.sub(r'(@ep-[a-z0-9-]+)(\.[a-z0-9-.]*neon\.tech)', r'\1-pooler\2', url)
-
-
 _pool_lock = threading.Lock()
 
 
@@ -125,7 +117,7 @@ def _get_pool():
         with _pool_lock:
             if _pool is None:  # re-check inside the lock — another thread may have won the race
                 from psycopg_pool import ConnectionPool
-                pool_url = _get_pooler_url(_PG_URL)
+                pool_url = _PG_URL
                 _pool = ConnectionPool(
                     pool_url,
                     min_size=0,
@@ -143,7 +135,7 @@ def _get_pool():
                     # back to SQLite — split-brain).
                     open=True,
                 )
-                log.info("✅ StreamPulse Neon connection pool initialized (min=0, pooler enabled, scale-to-zero optimized)")
+                log.info("✅ StreamPulse Postgres connection pool initialized (min=0, pooler enabled, scale-to-zero optimized)")
     return _pool
 
 
