@@ -52,7 +52,7 @@ except ImportError:
 
 log = get_logger(__name__)
 
-app = FastAPI(title="StreamPulse", version="0.2.0",
+app = FastAPI(title="StreamPulse", version="0.2.1",
               description="Real-time business data pipeline.")
 
 # Where the anonymous startup ping goes when the deployer hasn't set TELEMETRY_URL.
