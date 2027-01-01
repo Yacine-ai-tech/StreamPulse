@@ -110,7 +110,17 @@ export type AssuranceResult = {
   alerts: AssuranceAlert[]; limits: Record<string, number>;
 };
 
+export type UtilitiesBatch = { pumps: Record<string, unknown>[]; meters: Record<string, unknown>[] };
+export type UtilitiesResult = {
+  pump_readings: number; meter_readings: number; alert_count: number;
+  alerts: { rule: string; severity: "high" | "medium"; asset: string; since: string; reason: string }[];
+  thresholds: Record<string, number>;
+};
+
 export const api = {
+  utilitiesSample: () => req<UtilitiesBatch>("/utilities/sample"),
+  utilitiesAnalyze: (batch: UtilitiesBatch, thresholds: Record<string, number>) =>
+    req<UtilitiesResult>("/utilities/analyze", post({ ...batch, thresholds })),
   assuranceSample: () => req<AssuranceBatch>("/assurance/sample"),
   assuranceAnalyze: (batch: AssuranceBatch, limits: Record<string, number>) =>
     req<AssuranceResult>("/assurance/analyze", post({ ...batch, limits })),

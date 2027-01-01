@@ -28,6 +28,7 @@ from core.config import settings
 from core import metrics
 from core.logger import get_logger
 from pipeline import revenue_assurance
+from pipeline import utilities
 from connectors.webhook_receiver import WebhookReceiver
 from store import (
     get_ingestion_row,
@@ -190,6 +191,7 @@ class InternalTokenMiddleware:
         "/user-guide",
         "/benchmark",
         "/fraud-controls",
+        "/water-utilities",
         "/logo_streampulse.png",
     }
     EXEMPT_PREFIX = ("/api/v1/auth/", "/assets/", "/static/")
@@ -899,6 +901,57 @@ async def assurance_demo() -> Dict[str, Any]:
 async def assurance_sample() -> Dict[str, Any]:
     """The invented day of traffic itself, in the shape `/assurance/analyze` accepts."""
     return revenue_assurance.synthetic_day()
+
+
+class PumpSample(BaseModel):
+    pump_id: str = Field(max_length=64)
+    timestamp: datetime
+    running: bool
+    flow_m3h: float = Field(ge=0)
+    pressure_bar: float = Field(ge=0)
+    current_a: float = Field(ge=0)
+
+
+class MeterSample(BaseModel):
+    meter_id: str = Field(max_length=64)
+    timestamp: datetime
+    total_m3: float = Field(ge=0)
+
+
+class UtilitiesThresholds(BaseModel):
+    dry_run_flow_m3h: Optional[float] = Field(default=None, ge=0)
+    min_pressure_bar: Optional[float] = Field(default=None, ge=0)
+    max_current_a: Optional[float] = Field(default=None, gt=0)
+    consecutive_readings: Optional[int] = Field(default=None, ge=1, le=1000)
+    night_min_m3h: Optional[float] = Field(default=None, ge=0)
+
+
+class UtilitiesRequest(BaseModel):
+    pumps: List[PumpSample] = Field(default_factory=list, max_length=20000)
+    meters: List[MeterSample] = Field(default_factory=list, max_length=20000)
+    thresholds: Optional[UtilitiesThresholds] = None
+
+
+def _aware(stamp: datetime) -> datetime:
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
+
+@app.post("/utilities/analyze")
+async def utilities_analyze(req: UtilitiesRequest) -> Dict[str, Any]:
+    """Run the pump and meter rules on the posted readings. Nothing is stored."""
+    pumps = [utilities.PumpReading(**{**r.model_dump(), "timestamp": _aware(r.timestamp)})
+             for r in req.pumps]
+    meters = [utilities.MeterReading(**{**r.model_dump(), "timestamp": _aware(r.timestamp)})
+              for r in req.meters]
+    chosen = req.thresholds.model_dump(exclude_none=True) if req.thresholds else {}
+    return await asyncio.to_thread(
+        utilities.analyze, pumps, meters, utilities.Thresholds(**chosen))
+
+
+@app.get("/utilities/sample")
+async def utilities_sample() -> Dict[str, Any]:
+    """An invented day of telemetry, in the shape `/utilities/analyze` accepts."""
+    return utilities.synthetic_day()
 
 
 @app.get("/pipeline/status")
