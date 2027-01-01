@@ -202,7 +202,9 @@ def note_failure(lease: Optional[KeyLease], exc: BaseException) -> bool:
 
 def other_key_available(provider: Optional[str]) -> bool:
     """True when at least one key of this provider is not cooling down."""
-    return bool(provider) and pool(provider).available() > 0
+    if not provider:
+        return False
+    return pool(provider).available() > 0
 
 
 async def acompletion_pooled(acompletion_fn, model: str, **kwargs):

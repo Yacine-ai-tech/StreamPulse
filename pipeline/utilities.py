@@ -8,7 +8,7 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 
@@ -77,7 +77,7 @@ def meter_alerts(readings: List[MeterReading], limits: Thresholds) -> List[Dict]
         by_meter[reading.meter_id].append(reading)
     alerts: List[Dict] = []
     for meter, items in by_meter.items():
-        nights: Dict[object, List[float]] = defaultdict(list)
+        nights: Dict[date, List[float]] = defaultdict(list)
         backwards = False
         for before, after in zip(items, items[1:]):
             hours = (after.timestamp - before.timestamp).total_seconds() / 3600
