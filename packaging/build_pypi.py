@@ -15,7 +15,7 @@ import tempfile
 
 NAME = "omnismart-streampulse"
 PACKAGE = "streampulse_server"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SUMMARY = "StreamPulse API server: event ingestion, signed webhooks and tiered classification."
 INCLUDE = ["api.py", "store.py", "core", "connectors", "ingestion", "orchestration", "pipeline", "storage", "domain_packs"]
 SKIP = ("pytest", "sentence-transformers")
