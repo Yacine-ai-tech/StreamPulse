@@ -1,0 +1,37 @@
+name: Warehouse
+
+on:
+  push:
+    branches: [master]
+    paths: ["warehouse/**", "tests/test_warehouse.py", ".github/workflows/warehouse.yml"]
+  pull_request:
+    paths: ["warehouse/**", "tests/test_warehouse.py", ".github/workflows/warehouse.yml"]
+
+jobs:
+  load-and-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      TEST_POSTGRES_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+      WAREHOUSE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "psycopg[binary]>=3.1.18" "prefect>=3.0.0" pytest
+      - name: Tests
+        run: python -m pytest tests/test_warehouse.py -q --noconftest -o addopts=""
+      - name: Load a sample and check it
+        run: python -m warehouse.load --sample 20000
+      - name: Same load as a Prefect flow
+        run: |
+          python -c "import json; from warehouse.load import sample; print(json.dumps(list(sample(500, seed=8))))" > events.json
+          python -m warehouse.flow events.json

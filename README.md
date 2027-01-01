@@ -85,6 +85,11 @@ Deterministic rules for duplicates, velocity, amount limits, structuring and two
 reconciliation, demonstrated on synthetic Mobile Money data: `GET /assurance/demo` and
 `POST /assurance/analyze`, with a **Fraud Controls** screen in the web app. [Controls and limits (French)](docs/REVENUE_ASSURANCE.fr.md).
 
+## Warehouse model
+
+Fact and dimension tables on PostgreSQL 16, an incremental load, data-quality checks and a SQL
+walkthrough with query plans: [docs/WAREHOUSE.md](docs/WAREHOUSE.md).
+
 ## Monitoring
 
 `/metrics` for Prometheus, three alert rules, Alertmanager and a Grafana dashboard:
