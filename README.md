@@ -228,3 +228,7 @@ projects. A commercial license is available for closed-source or enterprise use 
 [COMMERCIAL.md](COMMERCIAL.md).
 
 ![views](https://gateway.ysiddo-ai-projects.app/pixel/readme/StreamPulse.png)
+
+## Account history for the fraud rules
+
+Send `"remember": true` to `/assurance/analyze` to keep a batch for 24 hours, so the rules also see earlier calls. It is off by default.
