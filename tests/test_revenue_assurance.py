@@ -81,3 +81,31 @@ def test_the_sample_can_be_posted_back_with_stricter_limits():
                          json={**sample, "limits": {"single_amount_max": 10_000}}).json()
     assert usual == client.get("/assurance/demo").json()
     assert strict["by_control"]["amount_limit"] > usual["by_control"]["amount_limit"]
+
+
+def test_remember_carries_history_between_calls():
+    import uuid
+
+    from fastapi.testclient import TestClient
+
+    from api import app
+
+    client = TestClient(app)
+    account = f"ACC-{uuid.uuid4().hex[:8]}"
+    session = {"X-Demo-Session-Id": uuid.uuid4().hex}
+
+    def call(first, headers, remember=True):
+        ledger = [{"txn_id": f"{account}-{i}", "sender": account, "receiver": f"R{i}", "amount": 1000,
+                   "timestamp": f"2027-01-04T08:0{i}:00Z"} for i in range(first, first + 3)]
+        response = client.post("/assurance/analyze", json={"ledger": ledger, "remember": remember},
+                               headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    assert call(0, session)["alert_count"] == 0
+    second = call(3, session)
+    assert second["history_used"] == 3
+    assert second["by_control"] == {"velocity": 1}
+    # Another visitor, and a call that does not opt in, see no history.
+    assert call(3, {"X-Demo-Session-Id": uuid.uuid4().hex})["alert_count"] == 0
+    assert call(3, session, remember=False)["alert_count"] == 0

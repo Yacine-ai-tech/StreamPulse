@@ -31,6 +31,8 @@ from pipeline import revenue_assurance
 from pipeline import utilities
 from connectors.webhook_receiver import WebhookReceiver
 from store import (
+    load_assurance_history,
+    save_assurance_history,
     get_ingestion_row,
     get_kpi_metrics,
     get_pipeline_history,
@@ -877,17 +879,39 @@ class AssuranceRequest(BaseModel):
     ledger: List[AssuranceTransaction] = Field(min_length=1, max_length=10000)
     partner: Optional[List[AssuranceTransaction]] = Field(default=None, max_length=10000)
     limits: Optional[AssuranceLimits] = None
+    # Keep these transactions for 24 hours so that later calls see the account's history.
+    remember: bool = False
+
+
+def _analyze_remembering(owner: str, batch, partner, limits) -> Dict[str, Any]:
+    senders = sorted({t.sender for t in batch})
+    history = [revenue_assurance.Transaction(r["txn_id"], r["sender"], r["receiver"], r["amount"],
+                                             datetime.fromisoformat(r["ts"]), r["status"])
+               for r in load_assurance_history(owner, senders)]
+    result = revenue_assurance.analyze_with_history(batch, history, partner, limits)
+    save_assurance_history(owner, [(t.txn_id, t.sender, t.receiver, t.amount, t.timestamp.isoformat(),
+                                    t.status) for t in batch])
+    return result
 
 
 @app.post("/assurance/analyze")
-async def assurance_analyze(req: AssuranceRequest) -> Dict[str, Any]:
+async def assurance_analyze(
+    req: AssuranceRequest,
+    request: Request,
+    x_demo_session_id: Optional[str] = Header(default=None, alias="X-Demo-Session-Id"),
+) -> Dict[str, Any]:
     """Run the fraud and revenue-assurance controls on the posted transactions.
-    Nothing is stored."""
+    Nothing is stored unless `remember` is true."""
     partner = None if req.partner is None else [t.to_domain() for t in req.partner]
     chosen = req.limits.model_dump(exclude_none=True) if req.limits else {}
-    return await asyncio.to_thread(
-        revenue_assurance.analyze, [t.to_domain() for t in req.ledger], partner,
-        revenue_assurance.Limits(**chosen))
+    batch = [t.to_domain() for t in req.ledger]
+    limits = revenue_assurance.Limits(**chosen)
+    if not req.remember:
+        return await asyncio.to_thread(revenue_assurance.analyze, batch, partner, limits)
+    _require_ingestion_scope(request, x_demo_session_id)
+    if len(batch) > 1000:
+        raise HTTPException(status_code=422, detail="remember accepts at most 1000 transactions per call")
+    return await asyncio.to_thread(_analyze_remembering, x_demo_session_id or "service", batch, partner, limits)
 
 
 @app.get("/assurance/demo")

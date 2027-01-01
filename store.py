@@ -39,6 +39,18 @@ _T_KPI = "sp_kpi_metrics"
 _T_LOG = "sp_ingestion_log"
 
 _SCHEMA_SQLITE = """
+CREATE TABLE IF NOT EXISTS sp_assurance_txn (
+    owner TEXT NOT NULL,
+    txn_id TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    receiver TEXT NOT NULL,
+    amount BIGINT NOT NULL,
+    ts TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sp_assurance ON sp_assurance_txn(owner, sender);
+
 CREATE TABLE IF NOT EXISTS sp_kpi_metrics (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     period TEXT NOT NULL,
@@ -68,6 +80,18 @@ CREATE TABLE IF NOT EXISTS sp_ingestion_log (
 """
 
 _SCHEMA_PG = """
+CREATE TABLE IF NOT EXISTS sp_assurance_txn (
+    owner TEXT NOT NULL,
+    txn_id TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    receiver TEXT NOT NULL,
+    amount BIGINT NOT NULL,
+    ts TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sp_assurance ON sp_assurance_txn(owner, sender);
+
 CREATE TABLE IF NOT EXISTS sp_kpi_metrics (
     id BIGSERIAL PRIMARY KEY,
     period TEXT NOT NULL,
@@ -440,3 +464,27 @@ def store_stats(session_id: Optional[str] = None, include_seed: bool = False) ->
         "backend": "postgres" if _PG else "sqlite",
         "session_scoped": scoped,
     }
+
+
+def load_assurance_history(owner: str, senders: List[str]) -> List[Dict[str, Any]]:
+    """Transactions this caller asked to have remembered, for the given accounts."""
+    init_db()
+    marks = ",".join("?" * len(senders))
+    sql = ("SELECT txn_id, sender, receiver, amount, ts, status FROM sp_assurance_txn "
+           f"WHERE owner = ? AND sender IN ({marks}) ORDER BY ts DESC LIMIT 5000")
+    with _conn() as c:
+        rows = c.execute(_q(sql, c), [owner, *senders]).fetchall()
+    return [dict(r) for r in rows]
+
+
+def save_assurance_history(owner: str, rows: List[tuple]) -> None:
+    """Keep (txn_id, sender, receiver, amount, ts, status) rows for 24 hours."""
+    init_db()
+    now = datetime.now(timezone.utc)
+    cutoff = (now - timedelta(hours=24)).isoformat()
+    values = ",".join(["(?,?,?,?,?,?,?,?)"] * len(rows))
+    params = [v for row in rows for v in (owner, *row, now.isoformat())]
+    with _conn() as c:
+        c.execute(_q("DELETE FROM sp_assurance_txn WHERE created_at < ?", c), [cutoff])
+        c.execute(_q("INSERT INTO sp_assurance_txn (owner, txn_id, sender, receiver, amount, ts, status, "
+                     f"created_at) VALUES {values}", c), params)

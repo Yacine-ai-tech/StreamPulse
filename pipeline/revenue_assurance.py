@@ -150,6 +150,23 @@ def analyze(ledger: List[Transaction], partner: Optional[List[Transaction]] = No
     }
 
 
+def analyze_with_history(batch: List[Transaction], history: List[Transaction],
+                         partner: Optional[List[Transaction]] = None,
+                         limits: Limits = Limits()) -> Dict:
+    """Run the account controls over earlier transactions too, and report only the
+    alerts that involve the new batch. Reconciliation covers the batch alone."""
+    new_ids = {t.txn_id for t in batch}
+    result = analyze(history + batch, None, limits)
+    alerts = [a for a in result["alerts"] if new_ids.intersection(a["transactions"])]
+    if partner is not None:
+        alerts += reconcile(batch, partner)
+    by_control: Dict[str, int] = defaultdict(int)
+    for a in alerts:
+        by_control[a["control"]] += 1
+    return {**result, "transactions_checked": len(batch), "history_used": len(history),
+            "alert_count": len(alerts), "by_control": dict(by_control), "alerts": alerts}
+
+
 def synthetic_day(seed: int = 7) -> Dict[str, List[Transaction]]:
     """A small invented day of traffic with one known case for each control."""
     rng = random.Random(seed)
