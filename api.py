@@ -50,7 +50,7 @@ except ImportError:
 
 log = get_logger(__name__)
 
-app = FastAPI(title="StreamPulse", version="0.1.0",
+app = FastAPI(title="StreamPulse", version="0.2.0",
               description="Real-time business data pipeline.")
 
 # Where the anonymous startup ping goes when the deployer hasn't set TELEMETRY_URL.
@@ -603,7 +603,7 @@ async def health() -> Dict[str, Any]:
             log.warning("health db check failed: %s", e)
             _cached_db_status = "error"
         _last_db_check = now
-    return {"status": "ok" if _cached_db_status == "ok" else "degraded", "service": "streampulse", "version": "0.1.0", "database": _cached_db_status}
+    return {"status": "ok" if _cached_db_status == "ok" else "degraded", "service": "streampulse", "version": "0.2.0", "database": _cached_db_status}
 
 
 async def _ingest_records(
