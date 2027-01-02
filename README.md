@@ -1,5 +1,7 @@
 # StreamPulse
 
+**[Live demo](https://streampulse.ysiddo-ai-projects.app)** · **[Project page](https://yacineseybousiddo.me/projects/streampulse)** · **[Author](https://yacineseybousiddo.me/about)**
+
 [![CI](https://github.com/Yacine-ai-tech/StreamPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Yacine-ai-tech/StreamPulse/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Live App](https://img.shields.io/badge/Live_App-streampulse-0070f3?style=flat)](https://streampulse.ysiddo-ai-projects.app?utm_source=github&utm_medium=referral)
